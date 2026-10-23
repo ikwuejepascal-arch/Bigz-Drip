@@ -16,12 +16,10 @@
             <img src="IMG/BZ.jpeg" alt="BigZ logo">
             <span>BIG</span>Z<span class="brand-dot">.</span>
         </a>
-        <nav aria-label="Main navigation">
-            <a href="index.html">New drop</a>
-            <a href="men.html">Men</a>
-            <a href="women.html">Women</a>
+        <nav aria-label="Main navigation">  
             <a href="blog.html">Journal</a>
             <a class="active" href="post.html">Post a drop</a>
+            <a href="admin.html">Admin</a>
         </nav>
         <div class="header-actions">
             <div class="site-search">
@@ -29,7 +27,7 @@
                 <input type="search" id="menu-search" placeholder="Search clothes or posts" aria-label="Search clothes or posts" autocomplete="off">
                 <div class="search-results" id="search-results" role="status" aria-live="polite"></div>
             </div>
-            <a class="bag" href="cart.html">Bag <span>0</span></a>
+         
             <button class="menu-button" aria-label="Open menu" type="button">
                 <span></span><span></span><span></span>
             </button>
@@ -43,8 +41,10 @@
             <p>Publish the details, add a photo or video, and let buyers see and comment on it from the homepage and journal.</p>
         </section>
         <section class="post-panel">
+            <p class="publisher-status" data-publisher-status role="status" aria-live="polite">Local preview mode. Connect Supabase and approve a publisher account to publish live drops and notify buyers.</p>
             <form class="drop-composer" data-drop-form>
                 <label>Drop title <input name="title" type="text" placeholder="e.g. New BigZ set" required></label>
+                <label>Drop type <select name="drop_type" required><option value="clothing">Clothing drop</option><option value="post">Post drop</option></select></label>
                 <label>Post text <textarea name="text" rows="6" placeholder="Tell buyers what is dropping..." required></textarea></label>
                 <label class="media-upload">Add image or video <input name="media" type="file" accept="image/*,video/*"></label>
                 <div class="drop-composer-actions">

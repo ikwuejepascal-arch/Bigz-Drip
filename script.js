@@ -68,18 +68,34 @@ const navigation = document.querySelector('.header nav');
 if (menuButton && navigation) {
 	const mobileNavigation = document.createElement('div');
 	mobileNavigation.className = 'mobile-nav';
+	mobileNavigation.id = 'mobile-navigation';
+	mobileNavigation.setAttribute('role', 'navigation');
+	mobileNavigation.setAttribute('aria-label', 'Mobile navigation');
+	mobileNavigation.inert = true;
 	mobileNavigation.innerHTML = `${navigation.innerHTML}<small>BigZ Drip / Wear your story</small>`;
 	document.querySelector('.header').appendChild(mobileNavigation);
 	menuButton.setAttribute('aria-expanded', 'false');
+	menuButton.setAttribute('aria-controls', mobileNavigation.id);
 	menuButton.addEventListener('click', () => {
 		const isOpen = mobileNavigation.classList.toggle('is-open');
 		menuButton.setAttribute('aria-expanded', String(isOpen));
 		menuButton.setAttribute('aria-label', isOpen ? 'Close menu' : 'Open menu');
+		mobileNavigation.inert = !isOpen;
 	});
 	mobileNavigation.querySelectorAll('a').forEach((link) => link.addEventListener('click', () => {
 		mobileNavigation.classList.remove('is-open');
 		menuButton.setAttribute('aria-expanded', 'false');
+		menuButton.setAttribute('aria-label', 'Open menu');
+		mobileNavigation.inert = true;
 	}));
+	document.addEventListener('keydown', (event) => {
+		if (event.key !== 'Escape' || mobileNavigation.inert) return;
+		mobileNavigation.classList.remove('is-open');
+		menuButton.setAttribute('aria-expanded', 'false');
+		menuButton.setAttribute('aria-label', 'Open menu');
+		mobileNavigation.inert = true;
+		menuButton.focus();
+	});
 }
 
 const collectionFilters = document.querySelectorAll('.collection-filter-button');
@@ -99,13 +115,16 @@ function updateBagCounts(cart = readCart()) {
 	document.querySelectorAll('.bag span').forEach((count) => { count.textContent = String(itemCount); });
 }
 
-function addToCart(card) {
+function addToCart(card, size) {
+	if (!card) return;
+	const productId = `${card.querySelector('img')?.getAttribute('src')}-${card.querySelector('h3')?.textContent.trim()}`;
 	const product = {
-		id: `${card.querySelector('img')?.getAttribute('src')}-${card.querySelector('h3')?.textContent.trim()}`,
+		id: `${productId}-${size}`,
 		name: card.querySelector('h3')?.textContent.trim() || 'BigZ item',
 		description: card.querySelector('.product-info p')?.textContent.trim() || '',
 		image: card.querySelector('img')?.getAttribute('src') || '',
 		price: Number.parseFloat(card.querySelector('.product-info strong')?.textContent.replace(/[^0-9.]/g, '')) || 0,
+		size,
 		quantity: 1
 	};
 	const cart = readCart();
@@ -131,7 +150,7 @@ function renderCart() {
 	cartItems.innerHTML = cart.map((item) => `
 		<article class="cart-item" data-cart-item="${escapeDropText(item.id)}">
 			<img class="cart-item-image" src="${escapeDropText(item.image)}" alt="${escapeDropText(item.name)}">
-			<div><h2>${escapeDropText(item.name)}</h2><p>${escapeDropText(item.description)}</p><p class="cart-item-price">$${item.price.toFixed(2)}</p></div>
+			<div><h2>${escapeDropText(item.name)}</h2><p>${escapeDropText(item.description)}</p>${item.size ? `<p class="cart-item-size">Size: ${escapeDropText(item.size)}</p>` : ''}<p class="cart-item-price">$${item.price.toFixed(2)}</p></div>
 			<div class="cart-item-actions"><div class="quantity-control"><button type="button" data-cart-decrease="${escapeDropText(item.id)}" aria-label="Decrease ${escapeDropText(item.name)} quantity">-</button><span>${item.quantity}</span><button type="button" data-cart-increase="${escapeDropText(item.id)}" aria-label="Increase ${escapeDropText(item.name)} quantity">+</button></div><button class="cart-remove" type="button" data-cart-remove="${escapeDropText(item.id)}">Remove</button></div>
 		</article>`).join('');
 }
@@ -201,10 +220,11 @@ if (accessoryFilters.length && accessoryProducts.length) {
 renderCart();
 
 const homeFilters = document.querySelectorAll('[data-home-filter]');
-const homeProducts = document.querySelectorAll('[data-home-category]');
+let activeHomeFilter = 'all';
 
 function filterHomeProducts(filter) {
-	homeProducts.forEach((product) => {
+	activeHomeFilter = filter;
+	document.querySelectorAll('[data-home-category]').forEach((product) => {
 		product.hidden = filter !== 'all' && product.dataset.homeCategory !== filter;
 	});
 	homeFilters.forEach((button) => {
@@ -218,57 +238,111 @@ homeFilters.forEach((button) => {
 	button.addEventListener('click', () => filterHomeProducts(button.dataset.homeFilter));
 });
 
-if (homeFilters.length && homeProducts.length) {
+if (homeFilters.length) {
 	filterHomeProducts('all');
 }
 
-const productBackImages = {
-	'IMG/Z.jpeg': 'IMG/Z 2.jpeg',
-	'IMG/25.jpeg': 'IMG/25back.jpeg',
-	'IMG/woman.jpeg': 'IMG/backwo.jpeg',
-	'IMG/wome.jpeg': 'IMG/backwo.jpeg',
-	'IMG/bzd.jpeg': 'IMG/bzd back.jpeg',
-	'IMG/ziz.jpeg': 'IMG/zizback.jpeg',
-	'IMG/jes.jpeg': 'IMG/jesback.jpeg',
-	'IMG/back.jpeg': 'IMG/back 2.jpeg',
-	'IMG/twopice.jpeg': 'IMG/two 3.jpeg',
-	'IMG/two.jpeg': 'IMG/two 3.jpeg',
-	'IMG/cap.jpeg': 'IMG/cap black.jpeg',
-	'IMG/cap2.jpeg': 'IMG/cap whait.jpeg',
-	'IMG/cap black.jpeg': 'IMG/cap whait.jpeg',
-	'IMG/cap whait.jpeg': 'IMG/cap black.jpeg'
-};
-
-document.querySelectorAll('.product-card .product-image').forEach((productImage) => {
-	const frontImage = productImage.querySelector('img');
-	if (!frontImage || productImage.querySelector('.product-back-image')) return;
-	const frontSource = frontImage.getAttribute('src');
-	const backSource = productBackImages[frontSource] || 'IMG/back.jpeg';
-	frontImage.classList.add('product-front');
-	const backImage = document.createElement('img');
-	backImage.className = 'product-back-image';
-	backImage.src = backSource;
-	backImage.alt = `${frontImage.alt} back view`;
-	backImage.setAttribute('aria-hidden', 'true');
-	productImage.appendChild(backImage);
-});
-
 updateBagCounts();
 
-document.querySelectorAll('.quick-add').forEach((button) => {
-	button.addEventListener('click', () => {
-		addToCart(button.closest('.product-card'));
-		button.textContent = '✓';
-		button.setAttribute('aria-label', 'Added to bag');
-		setTimeout(() => { button.textContent = '+'; }, 1300);
+function initializeSizePicker() {
+	document.querySelectorAll('.size-modal, .size-modal-backdrop').forEach((element) => element.remove());
+	const backdrop = document.createElement('div');
+	backdrop.className = 'size-modal-backdrop';
+	backdrop.hidden = true;
+	backdrop.setAttribute('aria-hidden', 'true');
+	const modal = document.createElement('section');
+	modal.className = 'size-modal';
+	modal.setAttribute('role', 'dialog');
+	modal.setAttribute('aria-modal', 'true');
+	modal.setAttribute('aria-labelledby', 'size-modal-title');
+	modal.hidden = true;
+	modal.innerHTML = '<p class="size-modal-title" id="size-modal-title">Select a size</p><p class="size-modal-product"></p><div class="size-options" role="group" aria-label="Available sizes"></div><div class="size-modal-footer"><button class="size-cancel-btn" type="button">Cancel</button><button class="size-confirm-btn" type="button" disabled>Add to cart</button></div>';
+	document.body.append(backdrop, modal);
+
+	const options = modal.querySelector('.size-options');
+	const confirmButton = modal.querySelector('.size-confirm-btn');
+	const cancelButton = modal.querySelector('.size-cancel-btn');
+	let activeCard = null;
+	let activeButton = null;
+	let selectedSize = '';
+
+	function closePicker() {
+		modal.hidden = true;
+		backdrop.hidden = true;
+		modal.classList.remove('open');
+		backdrop.classList.remove('open');
+		modal.setAttribute('aria-hidden', 'true');
+		document.body.classList.remove('size-picker-open');
+		if (activeButton) activeButton.focus();
+		activeCard = null;
+		activeButton = null;
+	}
+
+	document.addEventListener('click', (event) => {
+		const button = event.target.closest('.quick-add');
+		if (button) {
+			activeButton = button;
+			activeCard = button.closest('.product-card');
+			const productName = activeCard?.querySelector('h3')?.textContent.trim() || 'BigZ item';
+			const productDetails = `${productName} ${activeCard?.querySelector('.product-info p')?.textContent || ''}`;
+			const sizes = /\b(cap|bottle|accessor(?:y|ies))\b/i.test(productDetails) ? ['One Size'] : ['XS', 'S', 'M', 'L', 'XL'];
+			selectedSize = '';
+			confirmButton.disabled = true;
+			modal.querySelector('.size-modal-product').textContent = productName;
+			options.innerHTML = sizes.map((size) => `<button class="size-btn" type="button" data-size="${size}" aria-pressed="false">${size}</button>`).join('');
+			modal.hidden = false;
+			backdrop.hidden = false;
+			modal.setAttribute('aria-hidden', 'false');
+			document.body.classList.add('size-picker-open');
+			requestAnimationFrame(() => {
+				modal.classList.add('open');
+				backdrop.classList.add('open');
+				options.querySelector('button')?.focus();
+			});
+		}
 	});
-});
+
+	options.addEventListener('click', (event) => {
+		const sizeButton = event.target.closest('[data-size]');
+		if (!sizeButton) return;
+		selectedSize = sizeButton.dataset.size;
+		options.querySelectorAll('[data-size]').forEach((button) => {
+			const isSelected = button === sizeButton;
+			button.classList.toggle('selected', isSelected);
+			button.setAttribute('aria-pressed', String(isSelected));
+		});
+		confirmButton.disabled = false;
+	});
+
+	cancelButton.addEventListener('click', closePicker);
+	backdrop.addEventListener('click', closePicker);
+	modal.addEventListener('click', (event) => {
+		if (event.target === confirmButton && selectedSize && activeCard) {
+			addToCart(activeCard, selectedSize);
+			closePicker();
+		}
+	});
+	document.addEventListener('keydown', (event) => {
+		if (event.key === 'Escape' && !modal.hidden) closePicker();
+	});
+}
+
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initializeSizePicker, { once: true });
+else initializeSizePicker();
+
 const headerActions = document.querySelector('.header-actions');
 if (headerActions && !headerActions.querySelector('.site-search')) {
 	const siteSearch = document.createElement('div');
 	siteSearch.className = 'site-search';
 	siteSearch.innerHTML = '<button class="icon-button" aria-label="Open search" type="button" data-search-toggle>⌕</button><input type="search" id="menu-search" placeholder="Search clothes or posts" aria-label="Search clothes or posts" autocomplete="off"><div class="search-results" id="search-results" role="status" aria-live="polite"></div>';
 	headerActions.insertBefore(siteSearch, headerActions.firstElementChild);
+}
+if (headerActions && !headerActions.querySelector('.sign-in-link')) {
+	const signInLink = document.createElement('a');
+	signInLink.className = 'sign-in-link';
+	signInLink.href = 'signin.html';
+	signInLink.textContent = 'Sign in';
+	headerActions.insertBefore(signInLink, headerActions.querySelector('.bag'));
 }
 
 const searchInput = document.getElementById('menu-search');
@@ -326,9 +400,135 @@ if (searchToggle && searchInput) {
 const dropStorageKey = 'bigz-drop-posts';
 const dropForms = document.querySelectorAll('[data-drop-form]');
 const dropFeeds = document.querySelectorAll('[data-drop-feed]');
+const publisherStatus = document.querySelector('[data-publisher-status]');
 const publisherPage = Boolean(document.querySelector('.post-page'));
 const hasSupabase = window.supabase && window.BIGZ_SUPABASE_URL && window.BIGZ_SUPABASE_ANON_KEY;
 const supabaseClient = hasSupabase ? window.supabase.createClient(window.BIGZ_SUPABASE_URL, window.BIGZ_SUPABASE_ANON_KEY) : null;
+
+const alertSignInForm = document.querySelector('[data-alert-signin]');
+const alertAccountPanel = document.querySelector('[data-alert-account]');
+const alertPreferencesForm = document.querySelector('[data-alert-preferences]');
+const alertStatus = document.querySelector('[data-alert-status]');
+const pendingAlertPreferencesKey = 'bigz-pending-alert-preferences';
+
+if (alertSignInForm && alertStatus) {
+	const authModeButtons = alertSignInForm.querySelectorAll('[data-auth-mode]');
+	const nameField = alertSignInForm.querySelector('[data-auth-name-field]');
+	const submitLabel = alertSignInForm.querySelector('[data-auth-submit-label]');
+	let authMode = 'signup';
+	const setAlertStatus = (message, isError = false) => {
+		alertStatus.textContent = message;
+		alertStatus.classList.toggle('is-error', isError);
+	};
+	const readAlertPreferences = (form) => ({
+		clothing_drops: form.elements.clothing_drops.checked,
+		post_drops: form.elements.post_drops.checked
+	});
+	const saveAlertPreferences = async (user, preferences) => {
+		const { error } = await supabaseClient.from('drop_subscriptions').upsert({
+			user_id: user.id,
+			email: user.email,
+			...preferences,
+			updated_at: new Date().toISOString()
+		}, { onConflict: 'user_id' });
+		if (error) throw error;
+	};
+	const showAlertAccount = async (user) => {
+		if (!alertAccountPanel || !alertPreferencesForm) return;
+		const pending = localStorage.getItem(pendingAlertPreferencesKey);
+		let preferences;
+		if (pending) {
+			preferences = JSON.parse(pending);
+			await saveAlertPreferences(user, preferences);
+			localStorage.removeItem(pendingAlertPreferencesKey);
+		} else {
+			const { data, error } = await supabaseClient.from('drop_subscriptions')
+				.select('clothing_drops, post_drops').eq('user_id', user.id).maybeSingle();
+			if (error) throw error;
+			preferences = data || { clothing_drops: true, post_drops: true };
+			if (!data) await saveAlertPreferences(user, preferences);
+		}
+		alertPreferencesForm.elements.clothing_drops.checked = preferences.clothing_drops;
+		alertPreferencesForm.elements.post_drops.checked = preferences.post_drops;
+		document.querySelector('[data-alert-email]').textContent = user.email || '';
+		const accountName = document.querySelector('[data-alert-name]');
+		if (accountName) accountName.textContent = user.user_metadata?.full_name || '';
+		alertSignInForm.hidden = true;
+		alertAccountPanel.hidden = false;
+		setAlertStatus('Your drop alerts are ready.');
+	};
+	authModeButtons.forEach((button) => button.addEventListener('click', () => {
+		authMode = button.dataset.authMode;
+		const isSignUp = authMode === 'signup';
+		nameField.hidden = !isSignUp;
+		nameField.querySelector('input').required = isSignUp;
+		alertSignInForm.elements.password.autocomplete = isSignUp ? 'new-password' : 'current-password';
+		submitLabel.textContent = isSignUp ? 'Create account' : 'Sign in';
+		authModeButtons.forEach((modeButton) => {
+			modeButton.setAttribute('aria-pressed', String(modeButton === button));
+			modeButton.classList.toggle('is-active', modeButton === button);
+		});
+	}));
+
+	alertSignInForm.addEventListener('submit', async (event) => {
+		event.preventDefault();
+		if (!supabaseClient) {
+			setAlertStatus('Email sign-in is not connected yet. Add your Supabase URL and anon key in supabase-config.js.', true);
+			return;
+		}
+		const email = alertSignInForm.elements.email.value.trim();
+		const password = alertSignInForm.elements.password.value;
+		let result;
+		if (authMode === 'signup') {
+			localStorage.setItem(pendingAlertPreferencesKey, JSON.stringify(readAlertPreferences(alertSignInForm)));
+			setAlertStatus('Creating your account...');
+			result = await supabaseClient.auth.signUp({
+				email,
+				password,
+				options: {
+					data: { full_name: alertSignInForm.elements.full_name.value.trim() },
+					emailRedirectTo: window.location.href.split('#')[0]
+				}
+			});
+			if (result.error) localStorage.removeItem(pendingAlertPreferencesKey);
+			else if (!result.data.session) setAlertStatus('Check your email to confirm your account. Your alert choices will be saved when you sign in.');
+		} else {
+			setAlertStatus('Signing in...');
+			result = await supabaseClient.auth.signInWithPassword({ email, password });
+		}
+		if (result.error) setAlertStatus(result.error.message, true);
+		else if (authMode === 'signin') setAlertStatus('Signed in. Loading your alert settings...');
+	});
+
+	if (alertPreferencesForm) {
+		alertPreferencesForm.addEventListener('submit', async (event) => {
+			event.preventDefault();
+			const { data: { user } } = await supabaseClient.auth.getUser();
+			if (!user) return;
+			try {
+				await saveAlertPreferences(user, readAlertPreferences(alertPreferencesForm));
+				setAlertStatus('Your alert preferences have been saved.');
+			} catch (error) {
+				setAlertStatus('Your preferences could not be saved. Check your Supabase setup.', true);
+			}
+		});
+	}
+
+	document.querySelector('[data-alert-signout]')?.addEventListener('click', async () => {
+		await supabaseClient.auth.signOut();
+		alertAccountPanel.hidden = true;
+		alertSignInForm.hidden = false;
+		setAlertStatus('You are signed out.');
+	});
+
+	if (!supabaseClient) {
+		setAlertStatus('Connect Supabase to enable accounts and drop alerts.', true);
+	} else {
+		supabaseClient.auth.onAuthStateChange((_event, session) => {
+			if (session?.user) window.setTimeout(() => showAlertAccount(session.user).catch(() => setAlertStatus('Your alert preferences could not be loaded.', true)), 0);
+		});
+	}
+}
 
 function escapeDropText(value) {
 	return String(value).replace(/[&<>'"]/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[character]));
@@ -346,7 +546,7 @@ async function readDropPosts() {
 	if (!supabaseClient) return readLocalDropPosts();
 	const { data, error } = await supabaseClient.from('drop_posts').select('*, drop_replies(*)').order('created_at', { ascending: false });
 	if (error) throw error;
-	return data.map((post) => ({ ...post, text: post.body, date: new Date(post.created_at).toLocaleDateString('en-GB'), media: post.media_url, replies: post.drop_replies || [] }));
+	return data.map((post) => ({ ...post, dropType: post.drop_type || 'post', text: post.body, date: new Date(post.created_at).toLocaleDateString('en-GB'), media: post.media_url, replies: post.drop_replies || [] }));
 }
 
 function renderDropFeeds(posts) {
@@ -355,7 +555,7 @@ function renderDropFeeds(posts) {
 			<article class="drop-post" id="drop-${escapeDropText(post.id)}" data-post-id="${escapeDropText(post.id)}">
 				${post.media ? (post.mediaType?.startsWith('video/') ? `<video controls src="${post.media}"></video>` : `<img src="${post.media}" alt="${escapeDropText(post.title)}">`) : ''}
 				<div class="drop-post-copy">
-					<span class="drop-date">${escapeDropText(post.date)}</span><h4>${escapeDropText(post.title)}</h4><p>${escapeDropText(post.text)}</p>
+					<span class="drop-date">${escapeDropText(post.date)} / ${post.dropType === 'clothing' ? 'CLOTHING DROP' : 'POST DROP'}</span><h4>${escapeDropText(post.title)}</h4><p>${escapeDropText(post.text)}</p>
 					<div class="drop-post-actions">
 					<button class="post-action" type="button" data-like-post="${post.id}" aria-label="Like this drop" title="Like">
 					<span class="action-icon" aria-hidden="true">♡</span><span>${post.likes}</span></button><button class="post-action" type="button" data-comments-post="${post.id}" aria-label="View comments" title="Comments"><span class="action-icon" aria-hidden="true">💬</span><span>${post.replies.length}</span></button><button class="post-action share-action" type="button" data-share-post="${post.id}" data-share-title="${escapeDropText(post.title)}" aria-label="Share this drop" title="Share"><span class="action-icon" aria-hidden="true">↗️</span></button>${publisherPage ? `<button class="post-action delete-action" type="button" data-delete-post="${post.id}" aria-label="Cancel this post" title="Cancel post"><span class="action-icon" aria-hidden="true">⌫</span></button>` : ''}</div>
@@ -380,13 +580,45 @@ async function publishDrop(form, file) {
 		mediaUrl = await new Promise((resolve) => { const reader = new FileReader(); reader.addEventListener('load', () => resolve(reader.result)); reader.readAsDataURL(file); });
 	}
 	if (supabaseClient) {
-		const { error } = await supabaseClient.from('drop_posts').insert({ title: form.elements.title.value.trim(), body: form.elements.text.value.trim(), media_url: mediaUrl || null, media_type: file?.type || null });
+		const { data: { user }, error: userError } = await supabaseClient.auth.getUser();
+		if (userError) throw userError;
+		if (!user) throw new Error('Sign in with an approved publisher account to publish a live drop.');
+		const { data: isPublisher, error: permissionError } = await supabaseClient.rpc('is_drop_publisher');
+		if (permissionError) throw permissionError;
+		if (!isPublisher) throw new Error('This account is not approved to publish live drops.');
+		const { error } = await supabaseClient.from('drop_posts').insert({ title: form.elements.title.value.trim(), body: form.elements.text.value.trim(), drop_type: form.elements.drop_type.value, created_by: user.id, media_url: mediaUrl || null, media_type: file?.type || null });
 		if (error) throw error;
 	} else {
 		const posts = readLocalDropPosts();
-		posts.unshift({ id: Date.now(), date: new Date().toLocaleDateString('en-GB'), title: form.elements.title.value.trim(), text: form.elements.text.value.trim(), media: mediaUrl, mediaType: file?.type || '', likes: 0, replies: [] });
+		posts.unshift({ id: Date.now(), date: new Date().toLocaleDateString('en-GB'), title: form.elements.title.value.trim(), text: form.elements.text.value.trim(), dropType: form.elements.drop_type.value, media: mediaUrl, mediaType: file?.type || '', likes: 0, replies: [] });
 		saveLocalDropPosts(posts);
 	}
+}
+
+if (dropForms.length && publisherPage && supabaseClient) {
+	dropForms.forEach((form) => { form.hidden = true; });
+	if (publisherStatus) publisherStatus.textContent = 'Checking publisher access...';
+	const updatePublisherAccess = async (session) => {
+		dropForms.forEach((form) => { form.hidden = true; });
+		if (!session?.user) {
+			if (publisherStatus) publisherStatus.innerHTML = 'Sign in with an approved publisher account to publish live drops. <a href="signin.html">Sign in</a>.';
+			return;
+		}
+		const { data: isPublisher, error } = await supabaseClient.rpc('is_drop_publisher');
+		if (error) {
+			if (publisherStatus) publisherStatus.textContent = 'Publisher access could not be checked. Verify the Supabase setup.';
+			return;
+		}
+		if (isPublisher) {
+			dropForms.forEach((form) => { form.hidden = false; });
+			if (publisherStatus) publisherStatus.textContent = 'Publisher access verified.';
+		} else if (publisherStatus) {
+			publisherStatus.innerHTML = 'This account cannot publish live drops. <a href="signin.html">Sign in with an approved publisher account</a>.';
+		}
+	};
+	supabaseClient.auth.onAuthStateChange((_event, session) => {
+		window.setTimeout(() => updatePublisherAccess(session), 0);
+	});
 }
 
 dropForms.forEach((form) => {
@@ -395,7 +627,17 @@ dropForms.forEach((form) => {
 	fileInput.addEventListener('change', () => { fileName.textContent = fileInput.files[0]?.name || 'No file selected'; });
 	form.addEventListener('submit', async (event) => {
 		event.preventDefault();
-		try { await publishDrop(form, fileInput.files[0]); form.reset(); fileName.textContent = 'No file selected'; await refreshDropFeeds(); } catch (error) { window.alert('The drop could not be published. Check your Supabase setup.'); }
+		try {
+			await publishDrop(form, fileInput.files[0]);
+			form.reset();
+			fileName.textContent = 'No file selected';
+			await refreshDropFeeds();
+		} catch (error) {
+			if (publisherStatus) {
+				publisherStatus.textContent = error.message || 'The drop could not be published. Check your Supabase setup.';
+				publisherStatus.classList.add('is-error');
+			} else window.alert('The drop could not be published. Check your Supabase setup.');
+		}
 	});
 });
 
@@ -454,3 +696,209 @@ document.addEventListener('submit', async (event) => {
 });
 
 refreshDropFeeds();
+
+const adminProductGrid = document.querySelector('[data-admin-product-grid]');
+const adminPage = document.querySelector('[data-admin-page]');
+const adminProductsStorageKey = 'bigz-admin-products';
+const adminSalesStorageKey = 'bigz-admin-sales';
+const adminSessionStorageKey = 'bigz-admin-unlocked';
+
+function readAdminStorage(key) {
+	try { return JSON.parse(localStorage.getItem(key)) || []; } catch (error) { return []; }
+}
+
+function saveAdminStorage(key, value) {
+	localStorage.setItem(key, JSON.stringify(value));
+}
+
+const adminSectionSelectors = {
+	'index.html': { home: '[data-admin-product-grid]' },
+	'men.html': { 'men-home': '[data-admin-section-grid="men-home"]' },
+	'mentop.html': {
+		'men-tops': '[data-admin-collection-grid="mens-tops"]',
+		'men-long-hand': '.collection-section[data-collection="long-hand"] .product-grid',
+		'men-sleeveless': '.collection-section[data-collection="sleeveless"] .product-grid'
+	},
+	'menhoodi.html': { 'men-hoodies': '.product-grid' },
+	'mentwopisce.html': { 'men-two-piece': '.product-grid' },
+	'mentrouser.html': { 'men-trousers': '.product-grid' },
+	'menboxer.html': { 'men-boxers': '.product-grid' },
+	'mensingleate.html': { 'men-singlets': '.product-grid' },
+	'menaccessories.html': { 'men-accessories': '.collection-section .product-grid' },
+	'women.html': {
+		'women-home-sets': '[data-admin-section-grid="women-home-sets"]',
+		'women-home-tops': '[data-admin-section-grid="women-home-tops"]'
+	},
+	'womensets.html': { 'women-sets': '.product-grid' },
+	'womentops.html': { 'women-tops': '.product-grid' },
+	'womensleeveless.html': { 'women-sleeveless': '.product-grid' },
+	'womenaccessories.html': { 'women-accessories': '.product-grid' }
+};
+
+function renderAdminProduct(product) {
+	const category = ['tops', 'sets', 'accessories'].includes(product.category) ? product.category : 'other';
+	return `<article class="product-card" data-home-category="${category}" data-admin-created="${escapeDropText(product.id)}">
+		<div class="product-image"><img class="product-front" src="${escapeDropText(product.image_url)}" alt="${escapeDropText(product.name)}"><img class="product-back-image" src="${escapeDropText(product.back_image_url || product.image_url)}" alt="" aria-hidden="true"><button class="quick-add" type="button" aria-label="Add ${escapeDropText(product.name)} to bag">+</button></div>
+		<div class="product-info"><div><h3>${escapeDropText(product.name)}</h3><p>${escapeDropText(product.description)}</p></div><strong>$${Number(product.price).toFixed(2)}</strong></div>
+	</article>`;
+}
+
+function loadStoreProducts() {
+	document.querySelectorAll('[data-admin-created]').forEach((card) => card.remove());
+	const pageName = window.location.pathname.split('/').pop().toLowerCase() || 'index.html';
+	const targets = adminSectionSelectors[pageName] || {};
+	readAdminStorage(adminProductsStorageKey).forEach((product) => {
+		const targetSelector = targets[product.section || 'home'];
+		const grid = targetSelector && document.querySelector(targetSelector);
+		if (grid) grid.insertAdjacentHTML('beforeend', renderAdminProduct(product));
+	});
+	filterHomeProducts(activeHomeFilter);
+}
+
+window.addEventListener('storage', (event) => {
+	if (event.key === adminProductsStorageKey) loadStoreProducts();
+});
+
+loadStoreProducts();
+
+if (adminPage) {
+	const loginForm = adminPage.querySelector('[data-admin-login]');
+	const loginPanel = adminPage.querySelector('[data-admin-login-panel]');
+	const dashboard = adminPage.querySelector('[data-admin-dashboard]');
+	const status = adminPage.querySelector('[data-admin-status]');
+	const productForm = adminPage.querySelector('[data-admin-product-form]');
+	const saleForm = adminPage.querySelector('[data-admin-sale-form]');
+	const productList = adminPage.querySelector('[data-admin-products]');
+	const salesList = adminPage.querySelector('[data-admin-sales]');
+	const productSelect = saleForm.elements.product_id;
+	const salePrice = saleForm.elements.unit_price;
+	const frontImageInput = productForm.elements.front_image;
+	const backImageInput = productForm.elements.back_image;
+	const frontImageName = adminPage.querySelector('[data-admin-front-image-name]');
+	const backImageName = adminPage.querySelector('[data-admin-back-image-name]');
+	let adminProducts = [];
+
+	const setAdminStatus = (message, isError = false) => {
+		status.textContent = message;
+		status.classList.toggle('is-error', isError);
+	};
+
+	const showLogin = (message = 'Enter the admin password to continue.', isError = false) => {
+		loginPanel.hidden = false;
+		dashboard.hidden = true;
+		setAdminStatus(message, isError);
+	};
+
+	function refreshAdminData() {
+		adminProducts = readAdminStorage(adminProductsStorageKey);
+		const sales = readAdminStorage(adminSalesStorageKey);
+		productList.innerHTML = adminProducts.length ? adminProducts.map((product) => `<li><span>${escapeDropText(product.name)} <small>${escapeDropText(product.section || 'home')}</small></span><strong>$${Number(product.price).toFixed(2)}</strong><button class="admin-remove" type="button" data-remove-admin-product="${escapeDropText(product.id)}" aria-label="Remove ${escapeDropText(product.name)}">Remove</button></li>`).join('') : '<li>No products yet.</li>';
+		productSelect.innerHTML = adminProducts.map((product) => `<option value="${product.id}">${escapeDropText(product.name)}</option>`).join('');
+		salePrice.value = adminProducts.find((product) => product.id === productSelect.value)?.price ?? '';
+		const totalUnits = sales.reduce((total, sale) => total + Number(sale.quantity), 0);
+		const totalRevenue = sales.reduce((total, sale) => total + Number(sale.quantity) * Number(sale.unit_price), 0);
+		adminPage.querySelector('[data-admin-units]').textContent = String(totalUnits);
+		adminPage.querySelector('[data-admin-revenue]').textContent = `$${totalRevenue.toFixed(2)}`;
+		adminPage.querySelector('[data-admin-entry-count]').textContent = String(sales.length);
+		salesList.innerHTML = sales.slice(0, 30).map((sale) => `<li><span>${escapeDropText(sale.product_name)} <small>${sale.quantity} sold / ${new Date(sale.sold_at).toLocaleDateString()}</small></span><strong>$${(Number(sale.quantity) * Number(sale.unit_price)).toFixed(2)}</strong></li>`).join('') || '<li>No sales recorded yet.</li>';
+	}
+
+	function showDashboard() {
+		loginPanel.hidden = true;
+		dashboard.hidden = false;
+		setAdminStatus('Demo mode unlocked. Changes are saved in this browser only.');
+		refreshAdminData();
+	}
+
+	loginForm.addEventListener('submit', async (event) => {
+		event.preventDefault();
+		const password = loginForm.elements.password.value;
+		loginForm.elements.password.value = '';
+		if (password !== 'Bigz 2003') { showLogin('Incorrect password.', true); return; }
+		sessionStorage.setItem(adminSessionStorageKey, 'true');
+		showDashboard();
+	});
+
+	frontImageInput.addEventListener('change', () => {
+		frontImageName.textContent = frontImageInput.files[0]?.name || 'No front image selected';
+	});
+	backImageInput.addEventListener('change', () => {
+		backImageName.textContent = backImageInput.files[0]?.name || 'No back image selected';
+	});
+
+	productForm.addEventListener('submit', async (event) => {
+		event.preventDefault();
+		const formData = new FormData(productForm);
+		const frontImageFile = formData.get('front_image');
+		const backImageFile = formData.get('back_image');
+		if (!frontImageFile?.type.startsWith('image/') || !backImageFile?.type.startsWith('image/')) {
+			setAdminStatus('Choose both front and back image files for this product.', true);
+			return;
+		}
+		if (frontImageFile.size + backImageFile.size > 1_500_000) {
+			setAdminStatus('Choose front and back images with a combined size under 1.5 MB for browser storage.', true);
+			return;
+		}
+		const readImage = (imageFile) => new Promise((resolve, reject) => {
+			const reader = new FileReader();
+			reader.addEventListener('load', () => resolve(reader.result), { once: true });
+			reader.addEventListener('error', () => reject(new Error('The image could not be read.')), { once: true });
+			reader.readAsDataURL(imageFile);
+		});
+		let frontImageData;
+		let backImageData;
+		try {
+			[frontImageData, backImageData] = await Promise.all([readImage(frontImageFile), readImage(backImageFile)]);
+			adminProducts.unshift({
+				id: crypto.randomUUID(), name: formData.get('name').trim(), description: formData.get('description').trim(),
+				price: Number(formData.get('price')), image_url: frontImageData, back_image_url: backImageData,
+				category: formData.get('category'), section: formData.get('section')
+			});
+			saveAdminStorage(adminProductsStorageKey, adminProducts);
+		} catch (error) {
+			adminProducts = readAdminStorage(adminProductsStorageKey);
+			setAdminStatus('The image could not be saved. Try a smaller image.', true);
+			return;
+		}
+		productForm.reset();
+		frontImageName.textContent = 'No front image selected';
+		backImageName.textContent = 'No back image selected';
+		setAdminStatus('Product saved in this browser and added to the store view.');
+		refreshAdminData();
+	});
+
+	productList.addEventListener('click', (event) => {
+		const removeButton = event.target.closest('[data-remove-admin-product]');
+		if (!removeButton) return;
+		const product = adminProducts.find((item) => item.id === removeButton.dataset.removeAdminProduct);
+		if (!product || !window.confirm(`Remove ${product.name} from the store?`)) return;
+		adminProducts = adminProducts.filter((item) => item.id !== product.id);
+		saveAdminStorage(adminProductsStorageKey, adminProducts);
+		refreshAdminData();
+		setAdminStatus('Product removed from the store.');
+	});
+
+	productSelect.addEventListener('change', () => {
+		salePrice.value = adminProducts.find((product) => product.id === productSelect.value)?.price ?? '';
+	});
+
+	saleForm.addEventListener('submit', (event) => {
+		event.preventDefault();
+		if (!productSelect.value) { setAdminStatus('Add a product before recording a sale.', true); return; }
+		const product = adminProducts.find((item) => item.id === productSelect.value);
+		const sales = readAdminStorage(adminSalesStorageKey);
+		sales.unshift({ product_id: product.id, product_name: product.name, quantity: Number(saleForm.elements.quantity.value), unit_price: Number(salePrice.value), sold_at: new Date().toISOString() });
+		saveAdminStorage(adminSalesStorageKey, sales);
+		saleForm.reset();
+		refreshAdminData();
+		setAdminStatus('Sale saved in this browser.');
+	});
+
+	adminPage.querySelector('[data-admin-signout]').addEventListener('click', () => {
+		sessionStorage.removeItem(adminSessionStorageKey);
+		showLogin('You are signed out.');
+	});
+
+	if (sessionStorage.getItem(adminSessionStorageKey) === 'true') showDashboard();
+	else showLogin();
+}

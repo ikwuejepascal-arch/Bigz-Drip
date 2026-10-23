@@ -101,109 +101,136 @@ body {
 
 /* === Size Selection Modal === */
 .size-modal-backdrop {
-  position: fixed;
-  inset: 0;
-  background: rgba(40, 25, 15, 0.45);
-  z-index: 1300;
+        position: fixed;
+        inset: 0;
+        z-index: 1300;
+        background: rgba(17, 18, 17, .68);
+        opacity: 0;
+        transition: opacity .18s ease;
 }
 
 .size-modal {
-  position: fixed;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%) scale(0.9);
-  width: min(340px, 92%);
-  background: linear-gradient(180deg, #fffaf4, #f3e0cf);
-  border-radius: 1.2rem;
-  box-shadow: 0 20px 40px rgba(40, 25, 15, 0.25);
-  z-index: 1400;
-  padding: 1.5rem 1.5rem 1.2rem;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.2s ease, transform 0.2s ease;
+        position: fixed;
+        top: 50%;
+        left: 50%;
+        z-index: 1400;
+        width: min(420px, calc(100vw - 32px));
+        padding: 26px;
+        transform: translate(-50%, -48%) scale(.98);
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        background: var(--paper);
+        box-shadow: 0 24px 70px rgba(0, 0, 0, .28);
+        opacity: 0;
+        transition: opacity .18s ease, transform .18s ease;
+}
+
+.size-modal[hidden],
+.size-modal-backdrop[hidden] {
+        display: none;
 }
 
 .size-modal.open {
-  opacity: 1;
-  pointer-events: auto;
-  transform: translate(-50%, -50%) scale(1);
+        opacity: 1;
+        transform: translate(-50%, -50%) scale(1);
+}
+
+.size-modal-backdrop.open {
+        opacity: 1;
+}
+
+body.size-picker-open {
+        overflow: hidden;
 }
 
 .size-modal-title {
-  margin: 0 0 1rem;
-  font-size: 1.1rem;
-  text-align: center;
-  color: var(--text);
+        margin: 0;
+        color: var(--green);
+        font: 500 11px 'DM Mono', monospace;
+        text-align: left;
+        text-transform: uppercase;
+}
+
+.size-modal-product {
+        margin: 8px 0 22px;
+        font-size: 21px;
+        font-weight: 700;
 }
 
 .size-options {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 0.65rem;
-  margin-bottom: 1.2rem;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-bottom: 24px;
 }
 
 .size-btn {
-  border: 2px solid rgba(79, 185, 88, 0.3);
-  background: var(--acid);
-  color: var(--paper);
-  width: 3.2rem;
-  height: 3.2rem;
-  border-radius: 999px;
-  font-weight: 700;
-  font-size: 0.95rem;
-  cursor: pointer;
-  transition: all 0.15s ease;
+        min-width: 48px;
+        height: 44px;
+        padding: 0 12px;
+        border: 1px solid var(--line);
+        border-radius: 4px;
+        background: transparent;
+        color: var(--ink);
+        font-weight: 700;
+        cursor: pointer;
+        transition: background .15s ease, border-color .15s ease, color .15s ease;
 }
 
-.size-btn:hover {
-  border-color: var(--acid);
-  background: rgba(1, 44, 10, 0.1);
-}
-
+.size-btn:hover,
 .size-btn.selected {
-  border-color: var(--acid);
-  background: var(--acid);
-  color: var(--text-light);
-  box-shadow: 0 4px 12px rgba(79, 185, 102, 0.3);
+        border-color: var(--green);
+        background: var(--acid);
+        color: var(--ink);
+}
+
+.size-btn:focus-visible,
+.size-modal-footer button:focus-visible {
+        outline: 2px solid var(--red);
+        outline-offset: 3px;
 }
 
 .size-modal-footer {
-  display: flex;
-  gap: 0.75rem;
-  justify-content: center;
+        display: flex;
+        justify-content: flex-end;
+        gap: 10px;
 }
 
 .size-cancel-btn,
 .size-confirm-btn {
-  border: 0;
-  font: inherit;
-  font-weight: 700;
-  padding: 0.65rem 1.4rem;
-  border-radius: 999px;
-  cursor: pointer;
-  transition: transform 0.15s ease, opacity 0.15s ease;
+        min-height: 42px;
+        padding: 0 16px;
+        border: 1px solid var(--ink);
+        border-radius: 4px;
+        font: inherit;
+        font-size: 14px;
+        font-weight: 700;
+        cursor: pointer;
+        transition: background .15s ease, color .15s ease, opacity .15s ease;
 }
 
 .size-cancel-btn {
-  background: rgba(88, 185, 79, 0.12);
-  color: var(--paper);
+        background: transparent;
+        color: var(--ink);
 }
 
 .size-confirm-btn {
-  background: var(--acid);
-  color: var(--ink);
+        border-color: var(--green);
+        background: var(--green);
+        color: var(--paper);
 }
 
 .size-confirm-btn:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
+        opacity: .45;
+        cursor: not-allowed;
 }
 
-.size-cancel-btn:hover,
+.size-cancel-btn:hover {
+        background: rgba(17, 18, 17, .06);
+}
+
 .size-confirm-btn:hover:not(:disabled) {
-  transform: translateY(-1px);
+        background: var(--ink);
 }
 
 
@@ -289,6 +316,16 @@ button {
     gap: 22px; 
     font: 11px 'DM Mono', monospace; 
     text-transform: uppercase; 
+}
+.sign-in-link {
+    background: var(--acid);
+    color: var(--ink);
+    font: 500 10px 'DM Mono', monospace;
+    padding: 10px 12px;
+    white-space: nowrap;
+}
+.sign-in-link:hover {
+    background: var(--paper);
 }
 .icon-button, .menu-button { 
     background: transparent; 
@@ -734,6 +771,7 @@ button {
 
 .drop-composer input,
 .drop-composer textarea,
+.drop-composer select,
 .reply-form input {
     background: transparent;
     border: 1px solid var(--line);
@@ -746,6 +784,7 @@ button {
 
 .drop-composer input:focus,
 .drop-composer textarea:focus,
+.drop-composer select:focus,
 .reply-form input:focus {
     border-color: var(--red);
     outline: 1px solid var(--red);
@@ -955,6 +994,22 @@ button {
     border-color: rgba(17, 18, 17, .25);
 }
 
+.publisher-status {
+    font: 11px 'DM Mono', monospace;
+    line-height: 1.6;
+    margin: 0 0 20px;
+}
+
+.publisher-status a {
+    font-weight: 700;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+.publisher-status.is-error {
+    color: #8f2118;
+}
+
 .post-preview {
     background: var(--paper);
     margin-top: 18px;
@@ -969,6 +1024,171 @@ button {
 
 .post-preview .drop-feed {
     margin-top: 0;
+}
+
+.signin-page {
+    align-items: center;
+    display: grid;
+    gap: 8vw;
+    grid-template-columns: 1fr minmax(360px, .8fr);
+    min-height: calc(100vh - 180px);
+    padding: 150px 8vw 90px;
+}
+
+.signin-intro .eyebrow {
+    color: var(--red);
+}
+
+.signin-intro h1 {
+    font-size: 82px;
+    line-height: .86;
+    margin: 0;
+}
+
+.signin-intro h1 em {
+    color: var(--red);
+    font-style: normal;
+}
+
+.signin-intro > p:last-child {
+    font-size: 15px;
+    line-height: 1.65;
+    margin-top: 28px;
+    max-width: 390px;
+}
+
+.signin-panel {
+    background: var(--acid);
+    padding: 34px;
+}
+
+.signin-panel > .eyebrow {
+    color: var(--green);
+    font: 11px 'DM Mono', monospace;
+    margin: 0 0 24px;
+    text-transform: uppercase;
+}
+
+.alert-form {
+    display: grid;
+    gap: 20px;
+}
+
+.auth-mode-switch {
+    border-bottom: 1px solid var(--line);
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+}
+
+.auth-mode-switch button {
+    background: transparent;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    color: var(--ink);
+    font: 11px 'DM Mono', monospace;
+    min-height: 42px;
+    text-transform: uppercase;
+}
+
+.auth-mode-switch button.is-active {
+    border-bottom-color: var(--green);
+    font-weight: 700;
+}
+
+.auth-mode-switch button:focus-visible {
+    outline: 2px solid var(--red);
+    outline-offset: -2px;
+}
+
+.alert-form > label,
+.alert-form legend {
+    font: 11px 'DM Mono', monospace;
+    text-transform: uppercase;
+}
+
+.alert-form > label {
+    display: grid;
+    gap: 8px;
+}
+
+.alert-form input[type="email"] {
+    background: var(--paper);
+    border: 1px solid var(--line);
+    color: var(--ink);
+    font: 15px 'Space Grotesk', sans-serif;
+    min-height: 48px;
+    padding: 12px;
+    width: 100%;
+}
+
+.alert-form input[type="email"]:focus-visible {
+    border-color: var(--red);
+    outline: 2px solid var(--red);
+    outline-offset: 2px;
+}
+
+.alert-form fieldset {
+    border: 0;
+    border-top: 1px solid var(--line);
+    display: grid;
+    gap: 14px;
+    margin: 0;
+    padding: 16px 0 0;
+}
+
+.alert-form legend {
+    padding: 0 10px 0 0;
+}
+
+.alert-check {
+    align-items: center;
+    display: flex;
+    font-size: 14px;
+    gap: 10px;
+}
+
+.alert-check input {
+    accent-color: var(--green);
+    height: 18px;
+    width: 18px;
+}
+
+.alert-form .button {
+    justify-content: center;
+    min-height: 48px;
+    width: 100%;
+}
+
+.alert-account-copy {
+    font-size: 15px;
+    margin: 0 0 20px;
+}
+
+.alert-account-copy strong {
+    display: block;
+    margin-top: 5px;
+    overflow-wrap: anywhere;
+}
+
+.alert-account-actions {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+.alert-account-actions .button {
+    min-height: 44px;
+}
+
+.alert-status {
+    font: 11px 'DM Mono', monospace;
+    line-height: 1.6;
+    margin: 18px 0 0;
+}
+
+.alert-status.is-error {
+    color: #8f2118;
 }
 
 .shop-section { 
@@ -1470,23 +1690,29 @@ footer a:hover {
     color: var(--paper); 
     display: grid; 
     gap: 2px; 
-    left: 10; 
+    left: 0;
     padding: 110px 8vw 32px; 
     position: fixed; 
     right: 0; 
     top: 0; 
     transform: translateY(-105%); 
-    transition: transform .35s ease; 
+    transition: transform .35s ease, visibility 0s linear .35s;
+    visibility: hidden;
     z-index: 4; 
 }
 
 .mobile-nav.is-open { 
-    transform: translateY(0); 
+    transform: translateY(0);
+    transition-delay: 0s;
+    visibility: visible;
 }
 
 .mobile-nav a { 
+    align-items: center;
+    display: flex;
     font-size: large; 
     letter-spacing: -.01em; 
+    min-height: 48px;
 }
 .mobile-nav a:hover { 
     color: var(--acid); 
@@ -1502,24 +1728,19 @@ footer a:hover {
         padding-left: 5vw; 
         padding-right: 5vw; 
     }
-    .header nav { 
-        gap: 16px; 
-        font-size: 9px; 
-    }
     .header-actions { 
         gap: 14px; 
     } 
     .brand { 
-    margin-left: -50%; 
-    }.brand { 
-    margin-left: -50%; 
+        margin-left: 0;
     }
 }
 
-@media (max-width: 900px) { 
+@media (max-width: 1080px) {
     .header { 
         padding: 22px 6vw; 
     }
+    .brand { margin-left: 0; }
     .header nav { 
         display: none; 
     }
@@ -1540,7 +1761,7 @@ footer a:hover {
         position: relative; 
         z-index: 6; 
     }
-    .mobile-nav { 
+    .mobile-nav {
         min-height: 100dvh; 
         overflow-y: auto; 
         padding-top: 112px; 
@@ -1620,6 +1841,19 @@ footer a:hover {
     }
     .post-page {
         padding: 145px 6vw 70px;
+    }
+    .signin-page {
+        display: block;
+        padding: 140px 6vw 70px;
+    }
+    .signin-intro h1 {
+        font-size: 52px;
+    }
+    .signin-intro > p:last-child {
+        margin: 24px 0 36px;
+    }
+    .signin-panel {
+        padding: 24px;
     }
     .post-intro {
         display: block;

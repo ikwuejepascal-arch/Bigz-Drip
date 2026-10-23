@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Manage BigZ Drip products and sales.">
+    <title>Store Admin | BIGZ DRIP</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="admin.css">
+</head>
+<body>
+    <header class="header">
+        <a href="index.html" class="brand" aria-label="BigZ Drip home"><img src="IMG/BZ.jpeg" alt="BigZ logo"><span>BIG</span>Z<span class="brand-dot">.</span></a>
+        <nav aria-label="Main navigation"><a href="index.html">Store</a><a href="post.html">Post a drop</a></nav>
+        <div class="header-actions">
+            <a class="bag" href="cart.html">Bag <span>0</span></a>
+            <button class="menu-button" type="button" aria-label="Open menu"><span></span><span></span><span></span></button>
+        </div>
+    </header>
+
+    <main class="admin-page" data-admin-page>
+        <section class="admin-heading">
+            <div><p class="eyebrow">BIGZ / PRIVATE AREA</p><h1>Store<br><em>control.</em></h1></div>
+            <a class="button button-dark" href="post.html">Open post studio <span>↗</span></a>
+        </section>
+        <p class="admin-status" data-admin-status role="status" aria-live="polite">Checking admin access...</p>
+
+        <section class="admin-login" data-admin-login-panel>
+            <h2>Admin password</h2>
+            <p class="admin-warning">Demo only. The password is visible in page source, and products and sales are stored in this browser only.</p>
+            <form data-admin-login>
+                <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
+                <button class="button button-dark" type="submit">Unlock admin <span>↗</span></button>
+            </form>
+        </section>
+
+        <section data-admin-dashboard hidden>
+            <div class="admin-metrics" aria-label="Sales summary">
+                <article><span>UNITS SOLD</span><strong data-admin-units>0</strong></article>
+                <article><span>RECORDED REVENUE</span><strong data-admin-revenue>$0.00</strong></article>
+                <article><span>SALE ENTRIES</span><strong data-admin-entry-count>0</strong></article>
+            </div>
+            <div class="admin-workspace">
+                <section class="admin-section">
+                    <p class="eyebrow">INVENTORY / NEW ITEM</p>
+                    <h2>Add a product</h2>
+                    <form class="admin-form" data-admin-product-form>
+                        <label>Product name<input name="name" required maxlength="100"></label>
+                        <label>Description<input name="description" required maxlength="180"></label>
+                        <label>Website section
+                            <select name="section" required>
+                                <option value="home">Homepage shop</option>
+                                <option value="men-home">Men's page shop</option>
+                                <option value="men-tops">Men's tops</option>
+                                <option value="men-long-hand">Men's long-hand shirts</option>
+                                <option value="men-sleeveless">Men's sleeveless</option>
+                                <option value="men-hoodies">Men's hoodies</option>
+                                <option value="men-two-piece">Men's two-piece</option>
+                                <option value="men-trousers">Men's trousers</option>
+                                <option value="men-boxers">Men's boxers</option>
+                                <option value="men-singlets">Men's singlets</option>
+                                <option value="men-accessories">Men's accessories</option>
+                                <option value="women-home-sets">Women's page / sets</option>
+                                <option value="women-home-tops">Women's page / tops</option>
+                                <option value="women-sets">Women's sets</option>
+                                <option value="women-tops">Women's tops</option>
+                                <option value="women-sleeveless">Women's sleeveless</option>
+                                <option value="women-accessories">Women's accessories</option>
+                            </select>
+                        </label>
+                        <div class="admin-form-row">
+                            <label>Price (USD)<input name="price" type="number" min="0" step="0.01" required></label>
+                            <label>Category<select name="category"><option value="tops">Tops</option><option value="sets">Sets</option><option value="accessories">Accessories</option><option value="other">Other</option></select></label>
+                        </div>
+                        <label>Front image<input name="front_image" type="file" accept="image/*" required></label>
+                        <p class="admin-image-name" data-admin-front-image-name>No front image selected</p>
+                        <label>Back image<input name="back_image" type="file" accept="image/*" required></label>
+                        <p class="admin-image-name" data-admin-back-image-name>No back image selected</p>
+                        <button class="button button-dark" type="submit">Add to store <span>↗</span></button>
+                    </form>
+                    <h3>Current products</h3>
+                    <ul class="admin-list" data-admin-products></ul>
+                </section>
+                <section class="admin-section">
+                    <p class="eyebrow">SALES / MANUAL ENTRY</p>
+                    <h2>Record a sale</h2>
+                    <form class="admin-form" data-admin-sale-form>
+                        <label>Product<select name="product_id" required></select></label>
+                        <div class="admin-form-row">
+                            <label>Quantity<input name="quantity" type="number" min="1" step="1" value="1" required></label>
+                            <label>Unit price<input name="unit_price" type="number" readonly></label>
+                        </div>
+                        <button class="button button-dark" type="submit">Save sale <span>↗</span></button>
+                    </form>
+                    <h3>Recent sales</h3>
+                    <ul class="admin-list" data-admin-sales></ul>
+                </section>
+            </div>
+            <button class="admin-signout" type="button" data-admin-signout>Sign out</button>
+        </section>
+    </main>
+    <footer><a href="index.html" class="brand">BIG<span>Z</span><i>.</i></a><p>Wear your story. © 2026 BigZ Drip.</p><div><a href="post.html">Post studio</a><a href="index.html">Store</a></div></footer>
+    <script src="script.js"></script>
+</body>
+</html>
