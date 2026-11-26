@@ -32,9 +32,15 @@ grant execute on function public.is_drop_publisher() to authenticated;
 
 drop policy if exists "Anyone can post drope" on public.drop_posts;
 drop policy if exists "Approved publishers can publish drops" on public.drop_posts;
+drop policy if exists "Approved publishers must publish drops" on public.drop_posts;
 create policy "Approved publishers can publish drops" on public.drop_posts
     for insert to authenticated
     with check (auth.uid() = created_by and public.is_drop_publisher());
+create policy "Approved publishers must publish drops" on public.drop_posts
+    as restrictive for insert to anon, authenticated
+    with check (auth.uid() = created_by and public.is_drop_publisher());
+revoke insert on public.drop_posts from public, anon, authenticated;
+grant insert on public.drop_posts to authenticated;
 drop policy if exists "Approved publishers can remove drops" on public.drop_posts;
 create policy "Approved publishers can remove drops" on public.drop_posts
     for delete to authenticated
@@ -66,7 +72,7 @@ alter table public.drop_replies enable row level security;
 drop policy if exists "Anyone can view drops" on public.drop_posts;
 create policy "Anyone can view drops" on public.drop_posts for select using (true);
 drop policy if exists "Anyone can post drope" on public.drop_posts;
-create policy "Anyone can post drope" on public.drop_posts for insert to anon, authenticated with check (true);
+drop policy if exists "Anyone can post drops" on public.drop_posts;
 
 create table if not exists public.drop_subscriptions (
     user_id uuid primary key references auth.users(id) on delete cascade,
@@ -114,3 +120,31 @@ drop policy if exists "Approved publishers can upload drop media" on storage.obj
 create policy "Approved publishers can upload drop media" on storage.objects
     for insert to authenticated
     with check (bucket_id = 'drop-media' and public.is_drop_publisher());
+
+create table if not exists public.store_orders (
+    id uuid primary key default gen_random_uuid(),
+    paystack_reference text not null unique,
+    customer_email text not null,
+    customer_name text not null,
+    phone text not null,
+    address text not null,
+    city text not null,
+    state text not null,
+    country text not null default 'Nigeria',
+    items jsonb not null check (jsonb_typeof(items) = 'array'),
+    subtotal_ngn bigint not null check (subtotal_ngn > 0),
+    delivery_fee_ngn bigint not null default 0 check (delivery_fee_ngn >= 0),
+    amount_ngn bigint not null check (amount_ngn > 0),
+    amount_kobo bigint not null check (amount_kobo = amount_ngn * 100),
+    currency text not null default 'NGN' check (currency = 'NGN'),
+    status text not null default 'pending' check (status in ('pending', 'paid', 'failed')),
+    paystack_transaction_id bigint unique,
+    created_at timestamptz not null default now(),
+    paid_at timestamptz
+);
+
+alter table public.store_orders enable row level security;
+revoke all on table public.store_orders from anon, authenticated;
+grant all on table public.store_orders to service_role;
+create index if not exists store_orders_status_created_at_idx
+    on public.store_orders (status, created_at desc);

@@ -1,3 +1,4 @@
+//loading screen\\
 const loadingStartedAt = performance.now();
 const loadingScreen = document.createElement('div');
 loadingScreen.className = 'loading-screen';
@@ -97,13 +98,75 @@ if (menuButton && navigation) {
 		menuButton.focus();
 	});
 }
-
+  //cart \\
 const collectionFilters = document.querySelectorAll('.collection-filter-button');
 const collectionSections = document.querySelectorAll('[data-collection]');
 const cartStorageKey = 'bigz-cart';
+const storeCurrency = 'NGN';
+const usdToNgnRate = 1350;
+const deliveryFeeNgn = 0;
+
+function formatStoreMoney(amount) {
+	return new Intl.NumberFormat('en-NG', {
+		style: 'currency',
+		currency: storeCurrency,
+		maximumFractionDigits: 0
+	}).format(amount);
+}
+
+function getStoreProductId(image, name, usdPrice) {
+	const imagePath = String(image || '').replace(/^(?:\.\/|\/)+/, '').trim();
+	const productName = String(name || '').replace(/\s+/g, ' ').trim();
+	return `${imagePath}|${productName}|${Number(usdPrice)}`;
+}
+
+function prepareProductCard(card) {
+	const image = card.querySelector('.product-front') || card.querySelector('img');
+	const name = card.querySelector('h3')?.textContent || '';
+	const priceElement = card.querySelector('.product-info strong');
+	if (!image || !name || !priceElement) return null;
+
+	if (!card.dataset.usdPrice) {
+		const usdPrice = Number.parseFloat(priceElement.textContent.replace(/[^\d.]/g, ''));
+		if (!Number.isFinite(usdPrice)) return null;
+		card.dataset.usdPrice = String(usdPrice);
+	}
+
+	const usdPrice = Number(card.dataset.usdPrice);
+	const productId = getStoreProductId(image.getAttribute('src'), name, usdPrice);
+	card.dataset.storeProductId = productId;
+	priceElement.textContent = formatStoreMoney(Math.round(usdPrice * usdToNgnRate));
+	return { productId, usdPrice };
+}
+
+function updateStorePrices() {
+	document.querySelectorAll('.product-card').forEach(prepareProductCard);
+}
 
 function readCart() {
-	try { return JSON.parse(localStorage.getItem(cartStorageKey)) || []; } catch (error) { return []; }
+	try {
+		const storedCart = JSON.parse(localStorage.getItem(cartStorageKey)) || [];
+		let migrated = false;
+		const cart = storedCart.filter((item) =>
+			item && typeof item.name === 'string' && typeof item.image === 'string' &&
+			Number.isFinite(Number(item.price)) && Number.isInteger(Number(item.quantity)) && Number(item.quantity) > 0
+		).map((item) => {
+			if (item.product_id) return item;
+			migrated = true;
+			const productId = getStoreProductId(item.image, item.name, item.price);
+			return {
+				...item,
+				id: `${productId}|${item.size || ''}`,
+				product_id: productId,
+				price: Math.round(Number(item.price) * usdToNgnRate)
+			};
+		});
+		if (migrated) saveCart(cart);
+		return cart;
+	} catch (error) {
+		console.error('Could not read the saved shopping bag.', error);
+		return [];
+	}
 }
 
 function saveCart(cart) {
@@ -117,13 +180,16 @@ function updateBagCounts(cart = readCart()) {
 
 function addToCart(card, size) {
 	if (!card) return;
-	const productId = `${card.querySelector('img')?.getAttribute('src')}-${card.querySelector('h3')?.textContent.trim()}`;
+	const preparedProduct = prepareProductCard(card);
+	if (!preparedProduct) return;
+	const productId = preparedProduct.productId;
 	const product = {
-		id: `${productId}-${size}`,
+		id: `${productId}|${size}`,
+		product_id: productId,
 		name: card.querySelector('h3')?.textContent.trim() || 'BigZ item',
 		description: card.querySelector('.product-info p')?.textContent.trim() || '',
 		image: card.querySelector('img')?.getAttribute('src') || '',
-		price: Number.parseFloat(card.querySelector('.product-info strong')?.textContent.replace(/[^0-9.]/g, '')) || 0,
+		price: Math.round(preparedProduct.usdPrice * usdToNgnRate),
 		size,
 		quantity: 1
 	};
@@ -141,7 +207,16 @@ function renderCart() {
 	if (!cartItems || !cartTotal) return;
 	const cart = readCart();
 	const subtotal = cart.reduce((total, item) => total + item.price * item.quantity, 0);
-	cartTotal.textContent = `$${subtotal.toFixed(2)}`;
+	const subtotalElement = document.querySelector('[data-cart-subtotal]');
+	const deliveryElement = document.querySelector('[data-cart-delivery]');
+	if (subtotalElement) subtotalElement.textContent = formatStoreMoney(subtotal);
+	if (deliveryElement) deliveryElement.textContent = deliveryFeeNgn ? formatStoreMoney(cart.length ? deliveryFeeNgn : 0) : 'Free';
+	cartTotal.textContent = formatStoreMoney(subtotal + (cart.length ? deliveryFeeNgn : 0));
+	const checkoutButton = document.querySelector('[data-cart-checkout]');
+	if (checkoutButton) {
+		checkoutButton.setAttribute('aria-disabled', String(!cart.length));
+		checkoutButton.classList.toggle('is-disabled', !cart.length);
+	}
 	updateBagCounts(cart);
 	if (!cart.length) {
 		cartItems.innerHTML = '<p class="cart-empty">Your bag is waiting for something good.</p>';
@@ -150,7 +225,7 @@ function renderCart() {
 	cartItems.innerHTML = cart.map((item) => `
 		<article class="cart-item" data-cart-item="${escapeDropText(item.id)}">
 			<img class="cart-item-image" src="${escapeDropText(item.image)}" alt="${escapeDropText(item.name)}">
-			<div><h2>${escapeDropText(item.name)}</h2><p>${escapeDropText(item.description)}</p>${item.size ? `<p class="cart-item-size">Size: ${escapeDropText(item.size)}</p>` : ''}<p class="cart-item-price">$${item.price.toFixed(2)}</p></div>
+			<div><h2>${escapeDropText(item.name)}</h2><p>${escapeDropText(item.description)}</p>${item.size ? `<p class="cart-item-size">Size: ${escapeDropText(item.size)}</p>` : ''}<p class="cart-item-price">${formatStoreMoney(item.price)}</p></div>
 			<div class="cart-item-actions"><div class="quantity-control"><button type="button" data-cart-decrease="${escapeDropText(item.id)}" aria-label="Decrease ${escapeDropText(item.name)} quantity">-</button><span>${item.quantity}</span><button type="button" data-cart-increase="${escapeDropText(item.id)}" aria-label="Increase ${escapeDropText(item.name)} quantity">+</button></div><button class="cart-remove" type="button" data-cart-remove="${escapeDropText(item.id)}">Remove</button></div>
 		</article>`).join('');
 }
@@ -159,7 +234,11 @@ document.addEventListener('click', (event) => {
 	const target = event.target.closest('[data-cart-increase], [data-cart-decrease], [data-cart-remove], [data-cart-clear], [data-cart-checkout]');
 	if (!target) return;
 	if (target.matches('[data-cart-checkout]')) {
-		window.alert('Checkout is ready to connect to your payment provider.');
+		if (!readCart().length) {
+			event.preventDefault();
+			const status = document.querySelector('[data-cart-status]');
+			if (status) status.textContent = 'Your bag is empty.';
+		}
 		return;
 	}
 	let cart = readCart();
@@ -243,6 +322,7 @@ if (homeFilters.length) {
 }
 
 updateBagCounts();
+updateStorePrices();
 
 function initializeSizePicker() {
 	document.querySelectorAll('.size-modal, .size-modal-backdrop').forEach((element) => element.remove());
@@ -404,6 +484,143 @@ const publisherStatus = document.querySelector('[data-publisher-status]');
 const publisherPage = Boolean(document.querySelector('.post-page'));
 const hasSupabase = window.supabase && window.BIGZ_SUPABASE_URL && window.BIGZ_SUPABASE_ANON_KEY;
 const supabaseClient = hasSupabase ? window.supabase.createClient(window.BIGZ_SUPABASE_URL, window.BIGZ_SUPABASE_ANON_KEY) : null;
+const headerAccountLink = document.querySelector('.sign-in-link');
+
+function renderHeaderAccount(user) {
+	if (!headerAccountLink) return;
+	headerAccountLink.replaceChildren();
+	headerAccountLink.classList.toggle('is-signed-in', Boolean(user));
+	if (!user) {
+		headerAccountLink.textContent = 'Sign in';
+		headerAccountLink.setAttribute('aria-label', 'Sign in');
+		headerAccountLink.removeAttribute('title');
+		return;
+	}
+
+	const email = user.email || 'Account';
+	const avatar = document.createElement('span');
+	avatar.className = 'account-avatar';
+	const profileData = [
+		user.user_metadata,
+		...(user.identities || []).map((identity) => identity.identity_data)
+	];
+	const avatarUrl = profileData
+		.map((data) => data?.avatar_url || data?.picture)
+		.find((url) => typeof url === 'string' && url.length > 0);
+	if (avatarUrl) {
+		const image = document.createElement('img');
+		image.src = avatarUrl;
+		image.alt = '';
+		image.referrerPolicy = 'no-referrer';
+		image.addEventListener('error', () => {
+			avatar.textContent = email.charAt(0).toUpperCase();
+		}, { once: true });
+		avatar.append(image);
+	} else {
+		avatar.textContent = email.charAt(0).toUpperCase();
+	}
+
+	const emailLabel = document.createElement('span');
+	emailLabel.className = 'account-email';
+	emailLabel.textContent = email;
+	headerAccountLink.append(avatar, emailLabel);
+	headerAccountLink.setAttribute('aria-label', `Signed in as ${email}. Open account`);
+	headerAccountLink.title = email;
+}
+
+if (supabaseClient) {
+	supabaseClient.auth.onAuthStateChange((_event, session) => renderHeaderAccount(session?.user || null));
+}
+
+async function callPaystackOrders(body) {
+	if (!supabaseClient) throw new Error('Online checkout is not connected. Please contact the store.');
+	const { data, error } = await supabaseClient.functions.invoke('paystack-orders', { body });
+	if (error) {
+		let message = error.message;
+		if (error.context instanceof Response) {
+			const responseBody = await error.context.clone().json().catch(() => null);
+			if (typeof responseBody?.error === 'string') message = responseBody.error;
+		}
+		throw new Error(message);
+	}
+	return data;
+}
+
+const checkoutForm = document.querySelector('[data-store-checkout]');
+const checkoutStatus = document.querySelector('[data-checkout-status]');
+const orderResult = document.querySelector('[data-order-result]');
+
+function setCheckoutStatus(message, isError = false) {
+	if (!checkoutStatus) return;
+	checkoutStatus.textContent = message;
+	checkoutStatus.classList.toggle('is-error', isError);
+}
+
+if (checkoutForm) {
+	checkoutForm.addEventListener('submit', async (event) => {
+		event.preventDefault();
+		const cart = readCart();
+		if (!cart.length) {
+			setCheckoutStatus('Your bag is empty.', true);
+			return;
+		}
+		if (!supabaseClient) {
+			setCheckoutStatus('Online checkout is not connected. Please contact the store.', true);
+			return;
+		}
+
+		const submitButton = checkoutForm.querySelector('[data-cart-checkout]');
+		submitButton.disabled = true;
+		setCheckoutStatus('Preparing secure Paystack checkout...');
+		try {
+			const result = await callPaystackOrders({
+				action: 'initialize',
+				email: checkoutForm.elements.email.value.trim(),
+				full_name: checkoutForm.elements.full_name.value.trim(),
+				phone: checkoutForm.elements.phone.value.trim(),
+				address: checkoutForm.elements.address.value.trim(),
+				city: checkoutForm.elements.city.value.trim(),
+				state: checkoutForm.elements.state.value.trim(),
+				items: cart.map((item) => ({ product_id: item.product_id, size: item.size, quantity: item.quantity }))
+			});
+			if (typeof result?.authorization_url !== 'string') {
+				throw new Error('Paystack did not return a checkout link. Please try again.');
+			}
+			window.location.assign(result.authorization_url);
+		} catch (error) {
+			setCheckoutStatus(error.message || 'Checkout could not be started. Please try again.', true);
+			submitButton.disabled = false;
+		}
+	});
+}
+
+async function verifyPaystackReturn() {
+	const url = new URL(window.location.href);
+	const reference = url.searchParams.get('reference') || url.searchParams.get('trxref');
+	if (!reference || !checkoutForm) return;
+
+	setCheckoutStatus('Confirming your payment securely...');
+	try {
+		const result = await callPaystackOrders({ action: 'verify', reference });
+		if (result?.status !== 'paid') {
+			setCheckoutStatus('Payment is not confirmed yet. If you completed payment, refresh this page in a moment.', true);
+			return;
+		}
+		localStorage.removeItem(cartStorageKey);
+		renderCart();
+		checkoutForm.hidden = true;
+		if (orderResult) {
+			orderResult.hidden = false;
+			orderResult.innerHTML = `<h2>Payment received</h2><p>Order reference: ${escapeDropText(result.reference)}</p><p>Total paid: ${formatStoreMoney(result.amount_ngn)}</p>`;
+		}
+		setCheckoutStatus('Your order has been paid successfully.');
+		window.history.replaceState(null, '', `${url.pathname}${url.hash}`);
+	} catch (error) {
+		setCheckoutStatus(error.message || 'We could not confirm the payment. Your bag is still saved; contact the store if you were charged.', true);
+	}
+}
+
+verifyPaystackReturn();
 
 const alertSignInForm = document.querySelector('[data-alert-signin]');
 const alertAccountPanel = document.querySelector('[data-alert-account]');
@@ -546,20 +763,67 @@ async function readDropPosts() {
 	if (!supabaseClient) return readLocalDropPosts();
 	const { data, error } = await supabaseClient.from('drop_posts').select('*, drop_replies(*)').order('created_at', { ascending: false });
 	if (error) throw error;
-	return data.map((post) => ({ ...post, dropType: post.drop_type || 'post', text: post.body, date: new Date(post.created_at).toLocaleDateString('en-GB'), media: post.media_url, replies: post.drop_replies || [] }));
+	return data.map((post) =>
+		 ({ 
+			...post, dropType: post.drop_type || 
+			'post', text: post.body, 
+			date: new Date(post.created_at).toLocaleDateString('en-GB'), 
+			media: post.media_url, 
+			replies: post.drop_replies || [] 
+		})
+	);
 }
 
 function renderDropFeeds(posts) {
 	dropFeeds.forEach((feed) => {
 		feed.innerHTML = posts.length ? posts.map((post) => `
-			<article class="drop-post" id="drop-${escapeDropText(post.id)}" data-post-id="${escapeDropText(post.id)}">
-				${post.media ? (post.mediaType?.startsWith('video/') ? `<video controls src="${post.media}"></video>` : `<img src="${post.media}" alt="${escapeDropText(post.title)}">`) : ''}
+			<article 
+			class="drop-post" 
+			id="drop-${escapeDropText(post.id)}"
+			 data-post-id="${escapeDropText(post.id)}">
+				${post.media ? (post.mediaType?.startsWith('video/') ?`<video controls src="${post.media}"></video>` : `<img src="${post.media}" alt="${escapeDropText(post.title)}">`) : ''}
+
 				<div class="drop-post-copy">
-					<span class="drop-date">${escapeDropText(post.date)} / ${post.dropType === 'clothing' ? 'CLOTHING DROP' : 'POST DROP'}</span><h4>${escapeDropText(post.title)}</h4><p>${escapeDropText(post.text)}</p>
+					<span
+					 class="drop-date">
+					 ${escapeDropText(post.date)} / ${post.dropType === 'clothing' ? 'CLOTHING DROP' : 'POST DROP'}
+					</span>
+					<h4>${escapeDropText(post.title)}</h4>
+					<p>${escapeDropText(post.text)}</p>
 					<div class="drop-post-actions">
-					<button class="post-action" type="button" data-like-post="${post.id}" aria-label="Like this drop" title="Like">
-					<span class="action-icon" aria-hidden="true">♡</span><span>${post.likes}</span></button><button class="post-action" type="button" data-comments-post="${post.id}" aria-label="View comments" title="Comments"><span class="action-icon" aria-hidden="true">💬</span><span>${post.replies.length}</span></button><button class="post-action share-action" type="button" data-share-post="${post.id}" data-share-title="${escapeDropText(post.title)}" aria-label="Share this drop" title="Share"><span class="action-icon" aria-hidden="true">↗️</span></button>${publisherPage ? `<button class="post-action delete-action" type="button" data-delete-post="${post.id}" aria-label="Cancel this post" title="Cancel post"><span class="action-icon" aria-hidden="true">⌫</span></button>` : ''}</div>
-					<div class="comments-panel" data-comments-panel="${post.id}" hidden><div class="drop-replies">${post.replies.map((reply) => `<p><strong>${escapeDropText(reply.name)}:</strong> ${escapeDropText(reply.body || reply.text)}</p>`).join('')}</div><form class="reply-form" data-reply-form="${post.id}"><input name="name" placeholder="Your name" required><input name="reply" placeholder="Write a comment" required><button type="submit" aria-label="Post comment" title="Post comment">↗</button></form></div>
+					<button class="post-action" type="button"data-like-post="${post.id}" aria-label="Like this drop" tle="Like">
+					<span class="action-icon" aria-hidden="true">♡</span>
+					<span>${post.likes}</span>
+					</button>
+					<button class="post-action" type="button" 
+					data-comments-post="${post.id}" aria-label="View comments" title="Comments">
+					<span class="action-icon" aria-hidden="true">💬</span>
+					<span>${post.replies.length}</span>
+					</button>
+					<button class="post-action share-action"
+					 type="button" data-share-post="${post.id}" data-share-title="${escapeDropText(post.title)}" 
+					 aria-label="Share this drop" title="Share">
+					 <span class="action-icon" aria-hidden="true">↗️</span>
+					 </button>${publisherPage ? 
+						`<button class="post-action delete-action" type="button" data-delete-post="
+						${post.id}" aria-label="Cancel this post" title="Cancel post">
+						<span class="action-icon" aria-hidden="true">⌫</span>
+						</button>` : ''
+					}
+				   </div>
+
+				  <div class="comments-panel" data-comments-panel="${post.id}" hidden>
+					<div class="drop-replies">${post.replies.map((reply) =>
+						 `<p><strong>${escapeDropText(reply.name)}:</strong> 
+						 ${escapeDropText(reply.body || reply.text)}</p>`).join('')
+						}
+					</div>
+					<form class="reply-form" data-reply-form="${post.id}">
+					<input name="name" placeholder="Your name" required>
+					<input name="reply" placeholder="Write a comment" required>
+					<button type="submit" aria-label="Post comment" title="Post comment">↗</button>
+					</form>
+					</div>
 				</div>
 			</article>`).join('') : '<p class="drop-empty">Your published drops and buyer comments will appear here.</p>';
 	});
@@ -570,55 +834,68 @@ async function refreshDropFeeds() {
 }
 
 async function publishDrop(form, file) {
+	if (!supabaseClient) {
+		throw new Error('Live drop publishing is unavailable until Supabase is connected.');
+	}
+	const { data: { user }, error: userError } = await supabaseClient.auth.getUser();
+	if (userError) throw userError;
+	if (!user) throw new Error('Sign in with an approved publisher account to publish a live drop.');
+	const { data: isPublisher, error: permissionError } = await supabaseClient.rpc('is_drop_publisher');
+	if (permissionError) throw permissionError;
+	if (!isPublisher) throw new Error('This account is not approved to publish live drops.');
+
 	let mediaUrl = '';
-	if (file && supabaseClient) {
+	if (file) {
 		const path = `${crypto.randomUUID()}-${file.name}`;
 		const upload = await supabaseClient.storage.from('drop-media').upload(path, file);
 		if (upload.error) throw upload.error;
 		mediaUrl = supabaseClient.storage.from('drop-media').getPublicUrl(path).data.publicUrl;
-	} else if (file) {
-		mediaUrl = await new Promise((resolve) => { const reader = new FileReader(); reader.addEventListener('load', () => resolve(reader.result)); reader.readAsDataURL(file); });
 	}
-	if (supabaseClient) {
-		const { data: { user }, error: userError } = await supabaseClient.auth.getUser();
-		if (userError) throw userError;
-		if (!user) throw new Error('Sign in with an approved publisher account to publish a live drop.');
-		const { data: isPublisher, error: permissionError } = await supabaseClient.rpc('is_drop_publisher');
-		if (permissionError) throw permissionError;
-		if (!isPublisher) throw new Error('This account is not approved to publish live drops.');
-		const { error } = await supabaseClient.from('drop_posts').insert({ title: form.elements.title.value.trim(), body: form.elements.text.value.trim(), drop_type: form.elements.drop_type.value, created_by: user.id, media_url: mediaUrl || null, media_type: file?.type || null });
-		if (error) throw error;
-	} else {
-		const posts = readLocalDropPosts();
-		posts.unshift({ id: Date.now(), date: new Date().toLocaleDateString('en-GB'), title: form.elements.title.value.trim(), text: form.elements.text.value.trim(), dropType: form.elements.drop_type.value, media: mediaUrl, mediaType: file?.type || '', likes: 0, replies: [] });
-		saveLocalDropPosts(posts);
-	}
+
+	const { error } = await supabaseClient.from('drop_posts').insert({
+		title: form.elements.title.value.trim(),
+		body: form.elements.text.value.trim(),
+		drop_type: form.elements.drop_type.value,
+		created_by: user.id,
+		media_url: mediaUrl || null,
+		media_type: file?.type || null
+	});
+	if (error) throw error;
 }
 
-if (dropForms.length && publisherPage && supabaseClient) {
+if (dropForms.length && publisherPage) {
 	dropForms.forEach((form) => { form.hidden = true; });
-	if (publisherStatus) publisherStatus.textContent = 'Checking publisher access...';
-	const updatePublisherAccess = async (session) => {
-		dropForms.forEach((form) => { form.hidden = true; });
-		if (!session?.user) {
-			if (publisherStatus) publisherStatus.innerHTML = 'Sign in with an approved publisher account to publish live drops. <a href="signin.html">Sign in</a>.';
-			return;
-		}
-		const { data: isPublisher, error } = await supabaseClient.rpc('is_drop_publisher');
-		if (error) {
-			if (publisherStatus) publisherStatus.textContent = 'Publisher access could not be checked. Verify the Supabase setup.';
-			return;
-		}
-		if (isPublisher) {
-			dropForms.forEach((form) => { form.hidden = false; });
-			if (publisherStatus) publisherStatus.textContent = 'Publisher access verified.';
-		} else if (publisherStatus) {
-			publisherStatus.innerHTML = 'This account cannot publish live drops. <a href="signin.html">Sign in with an approved publisher account</a>.';
-		}
-	};
-	supabaseClient.auth.onAuthStateChange((_event, session) => {
-		window.setTimeout(() => updatePublisherAccess(session), 0);
-	});
+	if (!supabaseClient) {
+		if (publisherStatus) publisherStatus.textContent = 'Live publishing is unavailable until Supabase is connected.';
+	} else {
+		if (publisherStatus) publisherStatus.textContent = 'Checking publisher access...';
+		const updatePublisherAccess = async (session) => {
+			dropForms.forEach((form) => { form.hidden = true; });
+			if (!session?.user) {
+				if (publisherStatus) publisherStatus.innerHTML = 'Sign in with an approved store admin account to publish live drops. <a href="signin.html">Sign in</a>.';
+				return;
+			}
+			const { data: isPublisher, error } = await supabaseClient.rpc('is_drop_publisher');
+			if (error) {
+				if (publisherStatus) publisherStatus.textContent = `Admin access could not be checked: ${error.message}`;
+				return;
+			}
+			if (isPublisher) {
+				dropForms.forEach((form) => { form.hidden = false; });
+				if (publisherStatus) publisherStatus.textContent = 'Store admin access verified.';
+			} else if (publisherStatus) {
+				publisherStatus.innerHTML = 'This account cannot publish live drops. <a href="signin.html">Sign in with an approved store admin account</a>.';
+			}
+		};
+		supabaseClient.auth.onAuthStateChange((_event, session) => {
+			window.setTimeout(() => {
+				updatePublisherAccess(session).catch((error) => {
+					dropForms.forEach((form) => { form.hidden = true; });
+					if (publisherStatus) publisherStatus.textContent = `Publisher access could not be checked: ${error.message}`;
+				});
+			}, 0);
+		});
+	}
 }
 
 dropForms.forEach((form) => {
@@ -701,7 +978,6 @@ const adminProductGrid = document.querySelector('[data-admin-product-grid]');
 const adminPage = document.querySelector('[data-admin-page]');
 const adminProductsStorageKey = 'bigz-admin-products';
 const adminSalesStorageKey = 'bigz-admin-sales';
-const adminSessionStorageKey = 'bigz-admin-unlocked';
 
 function readAdminStorage(key) {
 	try { return JSON.parse(localStorage.getItem(key)) || []; } catch (error) { return []; }
@@ -752,6 +1028,7 @@ function loadStoreProducts() {
 		const grid = targetSelector && document.querySelector(targetSelector);
 		if (grid) grid.insertAdjacentHTML('beforeend', renderAdminProduct(product));
 	});
+	updateStorePrices();
 	filterHomeProducts(activeHomeFilter);
 }
 
@@ -783,7 +1060,7 @@ if (adminPage) {
 		status.classList.toggle('is-error', isError);
 	};
 
-	const showLogin = (message = 'Enter the admin password to continue.', isError = false) => {
+	const showLogin = (message = 'Sign in with an approved publisher account.', isError = false) => {
 		loginPanel.hidden = false;
 		dashboard.hidden = true;
 		setAdminStatus(message, isError);
@@ -792,7 +1069,21 @@ if (adminPage) {
 	function refreshAdminData() {
 		adminProducts = readAdminStorage(adminProductsStorageKey);
 		const sales = readAdminStorage(adminSalesStorageKey);
-		productList.innerHTML = adminProducts.length ? adminProducts.map((product) => `<li><span>${escapeDropText(product.name)} <small>${escapeDropText(product.section || 'home')}</small></span><strong>$${Number(product.price).toFixed(2)}</strong><button class="admin-remove" type="button" data-remove-admin-product="${escapeDropText(product.id)}" aria-label="Remove ${escapeDropText(product.name)}">Remove</button></li>`).join('') : '<li>No products yet.</li>';
+		productList.innerHTML = adminProducts.length ? adminProducts.map((product) => 
+			`<li><span>
+		${escapeDropText(product.name)} 
+		<small>
+		${escapeDropText(product.section || 'home')}
+		</small>
+		</span>
+		<strong>$
+		${Number(product.price).toFixed(2)}
+		</strong>
+		<button class="admin-remove" 
+		type="button" data-remove-admin-product="
+		${escapeDropText(product.id)}" aria-label="Remove 
+		${escapeDropText(product.name)}">Remove</button>
+		</li>`).join('') : '<li>No products yet.</li>';
 		productSelect.innerHTML = adminProducts.map((product) => `<option value="${product.id}">${escapeDropText(product.name)}</option>`).join('');
 		salePrice.value = adminProducts.find((product) => product.id === productSelect.value)?.price ?? '';
 		const totalUnits = sales.reduce((total, sale) => total + Number(sale.quantity), 0);
@@ -800,23 +1091,73 @@ if (adminPage) {
 		adminPage.querySelector('[data-admin-units]').textContent = String(totalUnits);
 		adminPage.querySelector('[data-admin-revenue]').textContent = `$${totalRevenue.toFixed(2)}`;
 		adminPage.querySelector('[data-admin-entry-count]').textContent = String(sales.length);
-		salesList.innerHTML = sales.slice(0, 30).map((sale) => `<li><span>${escapeDropText(sale.product_name)} <small>${sale.quantity} sold / ${new Date(sale.sold_at).toLocaleDateString()}</small></span><strong>$${(Number(sale.quantity) * Number(sale.unit_price)).toFixed(2)}</strong></li>`).join('') || '<li>No sales recorded yet.</li>';
+		salesList.innerHTML = sales.slice(0, 30).map((sale) =>
+			 `<li><span>
+		${escapeDropText(sale.product_name)} 
+		<small>
+		${sale.quantity} sold / 
+		${new Date(sale.sold_at).toLocaleDateString()}
+		</small>
+		</span>
+		<strong>$
+		${(Number(sale.quantity) * Number(sale.unit_price)).toFixed(2)}
+		</strong>
+		</li>`).join('') || '<li>No sales recorded yet.</li>';
 	}
 
 	function showDashboard() {
 		loginPanel.hidden = true;
 		dashboard.hidden = false;
-		setAdminStatus('Demo mode unlocked. Changes are saved in this browser only.');
+		setAdminStatus('Publisher access verified. This admin demo saves products and sales in this browser only.');
 		refreshAdminData();
+	}
+
+	async function verifyAdminPublisher() {
+		const { data: { user }, error: userError } = await supabaseClient.auth.getUser();
+		if (userError) {
+			showLogin(userError.message, true);
+			return;
+		}
+		if (!user) {
+			showLogin();
+			return;
+		}
+		const { data: isPublisher, error: permissionError } = await supabaseClient.rpc('is_drop_publisher');
+		if (permissionError) {
+			showLogin(`Could not verify publisher access: ${permissionError.message}`, true);
+			return;
+		}
+		if (!isPublisher) {
+			const { error } = await supabaseClient.auth.signOut();
+			showLogin(error ? `Publisher access is required. Sign out failed: ${error.message}` : 'This account does not have publisher access.', true);
+			return;
+		}
+		showDashboard();
 	}
 
 	loginForm.addEventListener('submit', async (event) => {
 		event.preventDefault();
+		if (!supabaseClient) {
+			showLogin('Publisher sign-in is not connected. Check the Supabase setup.', true);
+			return;
+		}
+		const submitButton = loginForm.querySelector('button[type="submit"]');
+		submitButton.disabled = true;
+		const email = loginForm.elements.email.value.trim();
 		const password = loginForm.elements.password.value;
 		loginForm.elements.password.value = '';
-		if (password !== 'Bigz 2003') { showLogin('Incorrect password.', true); return; }
-		sessionStorage.setItem(adminSessionStorageKey, 'true');
-		showDashboard();
+		try {
+			const { error } = await supabaseClient.auth.signInWithPassword({ email, password });
+			if (error) {
+				showLogin(error.message, true);
+				return;
+			}
+			await verifyAdminPublisher();
+		} catch (error) {
+			showLogin(error.message || 'Publisher sign-in failed. Please try again.', true);
+		} finally {
+			submitButton.disabled = false;
+		}
 	});
 
 	frontImageInput.addEventListener('change', () => {
@@ -887,18 +1228,32 @@ if (adminPage) {
 		if (!productSelect.value) { setAdminStatus('Add a product before recording a sale.', true); return; }
 		const product = adminProducts.find((item) => item.id === productSelect.value);
 		const sales = readAdminStorage(adminSalesStorageKey);
-		sales.unshift({ product_id: product.id, product_name: product.name, quantity: Number(saleForm.elements.quantity.value), unit_price: Number(salePrice.value), sold_at: new Date().toISOString() });
+		sales.unshift({ 
+			product_id: 
+			product.id, 
+			product_name: 
+			product.name, 
+			quantity: 
+			Number(saleForm.elements.quantity.value), unit_price: Number(salePrice.value), sold_at: new Date().toISOString() });
 		saveAdminStorage(adminSalesStorageKey, sales);
 		saleForm.reset();
 		refreshAdminData();
 		setAdminStatus('Sale saved in this browser.');
 	});
 
-	adminPage.querySelector('[data-admin-signout]').addEventListener('click', () => {
-		sessionStorage.removeItem(adminSessionStorageKey);
-		showLogin('You are signed out.');
+	adminPage.querySelector('[data-admin-signout]').addEventListener('click', async () => {
+		try {
+			const { error } = await supabaseClient.auth.signOut();
+			if (error) {
+				setAdminStatus(`Sign out failed: ${error.message}`, true);
+				return;
+			}
+			showLogin('You are signed out.');
+		} catch (error) {
+			setAdminStatus(error.message || 'Sign out failed. Please try again.', true);
+		}
 	});
 
-	if (sessionStorage.getItem(adminSessionStorageKey) === 'true') showDashboard();
-	else showLogin();
+	if (!supabaseClient) showLogin('Publisher sign-in is not connected. Check the Supabase setup.', true);
+	else verifyAdminPublisher().catch((error) => showLogin(error.message || 'Could not verify publisher access.', true));
 }

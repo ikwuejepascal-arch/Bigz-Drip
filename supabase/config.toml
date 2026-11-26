@@ -1,2 +1,5 @@
 [functions.send-drop-alert]
 verify_jwt = false
+
+[functions.paystack-orders]
+verify_jwt = false

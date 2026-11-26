@@ -50,9 +50,18 @@
             <h2>Order summary</h2>
             <div class="cart-total">
                 <span>Subtotal</span>
-                <strong data-cart-total>$0</strong>
+                <strong data-cart-subtotal>₦0</strong>
             </div>
-            <button class="cart-checkout" type="button" data-cart-checkout>Checkout <span>↗</span></button>
+            <div class="cart-total">
+                <span>Delivery</span>
+                <strong data-cart-delivery>Free</strong>
+            </div>
+            <div class="cart-total cart-grand-total">
+                <span>Total</span>
+                <strong data-cart-total>₦0</strong>
+            </div>
+            <a class="cart-checkout cart-checkout-link" href="checkout.html" data-cart-checkout>Checkout <span>↗</span></a>
+            <p class="checkout-status" data-cart-status role="status" aria-live="polite"></p>
         </aside>
     </div>
 </main>
@@ -66,6 +75,8 @@
         <a href="mailto:hello@bigzdrip.com">Contact</a>
     </div>
 </footer>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="supabase-config.js"></script>
 <script src="script.js"></script>
 </body>
 </html>

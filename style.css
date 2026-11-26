@@ -327,6 +327,43 @@ button {
 .sign-in-link:hover {
     background: var(--paper);
 }
+.sign-in-link.is-signed-in {
+    align-items: center;
+    background: transparent;
+    display: inline-flex;
+    gap: 8px;
+    max-width: 190px;
+    min-width: 0;
+    padding: 0;
+    text-transform: none;
+}
+.sign-in-link.is-signed-in:hover {
+    background: transparent;
+    color: var(--red);
+}
+.account-avatar {
+    align-items: center;
+    background: var(--acid);
+    border-radius: 50%;
+    color: var(--ink);
+    display: inline-flex;
+    flex: 0 0 30px;
+    font: 600 12px 'Space Grotesk', sans-serif;
+    height: 30px;
+    justify-content: center;
+    overflow: hidden;
+    width: 30px;
+}
+.account-avatar img {
+    height: 100%;
+    object-fit: cover;
+    width: 100%;
+}
+.account-email {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
 .icon-button, .menu-button { 
     background: transparent; 
     border: 0; color: inherit; 
@@ -760,6 +797,10 @@ button {
     gap: 18px;
     grid-template-columns: 1fr 1.5fr 1fr;
     padding: 22px 0;
+}
+
+.drop-composer[hidden] {
+    display: none;
 }
 
 .drop-composer label {
@@ -1485,6 +1526,98 @@ button {
     padding: 16px;
     text-transform: uppercase;
     width: 100%;
+}
+
+.cart-checkout-link {
+    display: block;
+    text-align: center;
+    text-decoration: none;
+}
+
+.checkout-section-title {
+    font-size: 24px;
+    margin: 0 0 20px;
+}
+
+.checkout-continue {
+    color: var(--ink);
+    display: inline-block;
+    font: 10px 'DM Mono', monospace;
+    margin-top: 20px;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 4px;
+    text-transform: uppercase;
+}
+
+.cart-grand-total {
+    font-weight: 700;
+    margin-bottom: 28px;
+}
+
+.cart-checkout-form {
+    display: grid;
+    gap: 14px;
+}
+
+.cart-checkout-form h3 {
+    font-size: 19px;
+    margin: 0;
+}
+
+.cart-checkout-form label {
+    display: grid;
+    font: 10px 'DM Mono', monospace;
+    gap: 6px;
+    text-transform: uppercase;
+}
+
+.cart-checkout-form input {
+    background: rgba(255, 255, 255, .52);
+    border: 1px solid rgba(17, 18, 17, .3);
+    border-radius: 0;
+    color: var(--ink);
+    font: 13px 'Space Grotesk', sans-serif;
+    min-width: 0;
+    padding: 11px;
+    text-transform: none;
+    width: 100%;
+}
+
+.cart-checkout-row {
+    display: grid;
+    gap: 12px;
+    grid-template-columns: 1fr 1fr;
+}
+
+.checkout-note,
+.checkout-status,
+.order-result p {
+    font: 10px/1.6 'DM Mono', monospace;
+    margin: 0;
+}
+
+.checkout-status.is-error {
+    color: #8d2119;
+}
+
+.cart-checkout:disabled {
+    cursor: not-allowed;
+    opacity: .5;
+}
+
+.order-result {
+    border-top: 1px solid rgba(17, 18, 17, .25);
+    margin-top: 24px;
+    padding-top: 18px;
+}
+
+.order-result h2 {
+    font-size: 22px;
+    margin: 0 0 12px;
+}
+
+.order-result p + p {
+    margin-top: 6px;
 }
 
 .cart-empty {
